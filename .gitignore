@@ -1,0 +1,30 @@
+# Arquivo: .gitignore
+
+# Ambientes Virtuais
+.venv/
+venv/
+vev/
+
+# Arquivos de segredos e configurações locais
+.env
+
+# Pastas de cache do Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Arquivos de cache e configuração de IDEs
+.vscode/
+.idea/
+
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
+
+# Pastas de output geradas pela aplicação
+# Vamos versionar as pastas vazias, mas não seu conteúdo.
+uploads/*
+!uploads/.gitkeep
+
+outputs/*
+!outputs/.gitkeep

@@ -1,0 +1,29 @@
+# Arquivo: requirements.in
+# Nossas dependências de alto nível. Use 'pip-compile' para gerar o requirements.txt
+
+# --- Frontend e Interface Web ---
+streamlit
+
+# --- Geração de Relatórios ---
+fpdf2
+
+# --- Manipulação e Análise de Dados ---
+pandas
+matplotlib
+seaborn
+tabulate
+
+# --- Frameworks de Agentes e LLMs (Core) ---
+langchain
+langgraph
+
+# --- Conectores Específicos para os LLMs ---
+langchain-google-genai
+google-generativeai
+langchain-community
+ollama
+
+# --- Utilitários ---
+python-dotenv
+httpx
+requests
