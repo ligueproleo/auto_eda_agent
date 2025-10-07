@@ -11,7 +11,6 @@ def get_llm(llm_choice: str, gemini_model: str = None, ollama_model: str = None,
     """Retorna a instância do modelo de linguagem escolhido, usando a chave de API."""
     if llm_choice == "gemini":
         model_name = gemini_model if gemini_model else "gemini-1.5-pro"
-        # CORREÇÃO: Passa a chave de API explicitamente para o construtor
         return ChatGoogleGenerativeAI(model=model_name, temperature=0, google_api_key=gemini_api_key)
     elif llm_choice == "ollama":
         model_name = ollama_model if ollama_model else "llama3"
@@ -20,64 +19,74 @@ def get_llm(llm_choice: str, gemini_model: str = None, ollama_model: str = None,
         raise ValueError(f"Escolha de LLM inválida: {llm_choice}")
 
 def code_generation_agent(state: AgentState) -> AgentState:
-    """Gera código Python para realizar a análise de dados."""
+    """Gera código Python para realizar a análise de dados, agora com Chain of Thought."""
     print("---EXECUTANDO O AGENTE GERADOR DE CÓDIGO---")
-    
+
     session_id = state.get("session_id", "analise")
-    
+
+    # ### ALTERAÇÃO 1: Garantir que o file_path seja uma string e tratar barras invertidas no Windows ###
+    # Isso evita problemas com caminhos de arquivo em diferentes sistemas operacionais.
+    file_path_str = str(state['file_path']).replace('\\', '/')
+
     llm = get_llm(
-        state['llm_choice'], 
-        state.get('gemini_model'), 
+        state['llm_choice'],
+        state.get('gemini_model'),
         state.get('ollama_model'),
         state.get('ollama_host'),
-        state.get('gemini_api_key') # CORREÇÃO: Passa a chave para a função
+        state.get('gemini_api_key')
     )
 
     prompt_template = """
     Você é um cientista de dados IA sênior que escreve código Python robusto e à prova de falhas.
-    Sua tarefa é escrever um código para realizar uma análise com base no plano fornecido.
+    Sua tarefa é traduzir um plano de análise em um script Python executável.
 
-    **ID da Análise Atual:** {session_id}
+    ### ALTERAÇÃO 2: Adicionada uma seção explícita para o caminho do arquivo ###
+    **Caminho do Arquivo de Dados:**
+    O arquivo CSV a ser analisado está localizado no seguinte caminho absoluto:
+    `{file_path}`
+
+    **Instrução Crítica:** Você DEVE usar este caminho completo ao carregar os dados. Exemplo: `df = pd.read_csv('{file_path}')`.
+
+    **Processo de Raciocínio Obrigatório (Chain of Thought):**
+    1.  **Objetivo:** Releia o 'Plano de Análise' para entender a tarefa específica.
+    2.  **Dados:** Use o `Caminho do Arquivo de Dados` para carregar o CSV em um dataframe pandas. Em seguida, consulte o 'Contexto de Dados Enriquecido' para confirmar nomes de colunas e tipos de dados.
+    3.  **Funções:** Determine as principais funções do Pandas/Matplotlib/Seaborn a serem usadas.
+    4.  **Saída:** Planeje como formatar a saída final usando `print()` para texto/tabelas e `plt.savefig()` para gráficos.
 
     **REGRAS CRÍTICAS DE CODIFICAÇÃO DEFENSIVA:**
-    1.  **TRATAMENTO DE TIPOS DE DADOS:** Antes de qualquer operação matemática (média, soma, correlação, etc.) em uma coluna, **SEMPRE** garanta que a coluna seja numérica. Use `pd.to_numeric(df['coluna'], errors='coerce')` para forçar a conversão. Valores que não puderem ser convertidos se tornarão Nulos (`NaN`).
-    2.  **TRATAMENTO DE VALORES NULOS:** Antes de plotar gráficos ou fazer cálculos, verifique a presença de valores nulos (`NaN`) gerados no passo anterior e trate-os apropriadamente (ex: `df.dropna()`, `df.fillna(df['coluna'].median())`).
-    3.  **USE TRY-EXCEPT:** Para operações críticas, como acesso a colunas específicas, envolva o código em blocos `try-except KeyError` para imprimir uma mensagem de erro amigável em vez de quebrar o script.
+    - Antes de qualquer operação matemática, SEMPRE garanta que a coluna seja numérica usando `pd.to_numeric(df['coluna'], errors='coerce')`.
+    - Sempre trate valores Nulos (`NaN`) antes de plotar ou calcular.
+    - Use blocos `try-except` para capturar erros (como `FileNotFoundError` ou `KeyError`) e imprimir mensagens amigáveis.
+    - **REGRA DE NOMENCLATURA:** Salve TODOS os gráficos no diretório 'outputs/' com o padrão: `outputs/grafico_{session_id}_<numero>.png`.
 
-    **Instruções da Tarefa:**
-    - O código DEVE ser um único bloco de código Python.
-    - Use APENAS as bibliotecas `pandas`, `matplotlib`, `seaborn` e `tabulate`.
-    - O código DEVE ler o arquivo CSV do caminho: '{file_path}'.
-    - **REGRA DE NOMENCLATURA:** Salve TODOS os gráficos gerados como arquivos .png no diretório 'outputs/', seguindo o padrão: `outputs/grafico_{session_id}_<numero_sequencial>.png`.
-    - Ao final, o código DEVE imprimir um resumo em markdown com os principais insights.
+    **Contexto de Dados Enriquecido:**
+    {data_context}
 
-    **Contexto da Análise:**
-    - **Plano de Análise:** {plan}
-    - **Perfil dos Dados:** {data_profile}
+    **Plano de Análise:**
+    {plan}
 
-    **Ciclo de Correção de Erro (se aplicável):**
-    - **Código Anterior que Falhou:** {previous_code}
-    - **Erro Recebido:** {error_log}
+    **Ciclo de Correção (se aplicável):**
+    - Erro Recebido: {error_log}
 
-    Gere um novo e completo script Python que siga TODAS as regras acima. Comece com ```python e termine com ```.
+    Agora, seguindo seu Processo de Raciocínio e as Regras Críticas, gere o script Python completo.
+    Comece com ```python e termine com ```.
     """
-    
+
     prompt = ChatPromptTemplate.from_template(prompt_template)
     chain = prompt | llm | StrOutputParser()
-    
+
     response = chain.invoke({
-        "file_path": state['file_path'],
+        "file_path": file_path_str, # ### ALTERAÇÃO 3: Passar a string do caminho tratada ###
         "plan": state['plan'],
-        "data_profile": state['data_profile'],
+        "data_context": state['data_context'],
         "session_id": session_id,
-        "previous_code": state.get('code', 'N/A'),
         "error_log": state.get('execution_log', 'N/A')
     })
-    
+
     code_match = re.search(r"```python\n(.*?)\n```", response, re.DOTALL)
     if code_match:
         generated_code = code_match.group(1).strip()
-        print("---CÓDIGO (ROBUSTO) GERADO COM SUCESSO---")
+        print("---CÓDIGO (INTELIGENTE) GERADO COM SUCESSO---")
         return {"code": generated_code, "error": None}
     else:
         print("ERRO: O LLM não retornou um bloco de código Python válido.")

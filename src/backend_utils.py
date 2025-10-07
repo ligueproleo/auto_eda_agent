@@ -34,32 +34,32 @@ def connect_and_fetch_ollama_models():
     """Conecta e busca modelos Ollama usando 'requests' para maior robustez."""
     st.session_state.ollama_connected = False; st.session_state.ollama_error = ""
     st.session_state.ollama_models = []
-    
+
     candidates = [os.getenv("OLLAMA_HOST"), "http://127.0.0.1:11434", "http://localhost:11434"]
-    
+
     with st.spinner("Conectando ao Ollama..."):
         for host in filter(None, candidates):
             try:
                 url = f"{host}/api/tags"
                 response = requests.get(url, timeout=5)
                 response.raise_for_status()
-                
+
                 data = response.json()
                 models_list = [m.get('name') for m in data.get('models', []) if m.get('name')]
-                
+
                 st.session_state.ollama_host = host
                 st.session_state.ollama_models = models_list
                 st.session_state.ollama_connected = True
                 return
-            
+
             except (requests.exceptions.RequestException, httpx.ReadTimeout) as e:
                 st.session_state.ollama_error = f"Falha na conexão com {host}. Verifique se o Ollama está em execução e não há bloqueios."
-        
+
     if not st.session_state.ollama_connected:
         st.session_state.ollama_error = "Servidor Ollama não foi encontrado nos endereços padrão."
 
 def verify_and_fetch_gemini_models(api_key):
-    """Verifica a chave da API do Gemini e busca os modelos."""
+    """Verifica a chave da API do Gemini, busca os modelos e salva a chave no estado."""
     st.session_state.gemini_api_key_valid = False; st.session_state.gemini_error = ""
     if not api_key:
         st.session_state.gemini_error = "A chave de API não pode estar vazia."; return

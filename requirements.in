@@ -12,6 +12,7 @@ pandas
 matplotlib
 seaborn
 tabulate
+scikit-learn
 
 # --- Frameworks de Agentes e LLMs (Core) ---
 langchain

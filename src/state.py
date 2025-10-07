@@ -12,8 +12,9 @@ class AgentState(TypedDict):
     gemini_model: Optional[str]
     ollama_model: Optional[str]
     ollama_host: Optional[str]
-    gemini_api_key: Optional[str] # <-- ADICIONADO
-    data_profile: Optional[str]
+    gemini_api_key: Optional[str]
+    # 'data_profile' foi renomeado para 'data_context' para refletir o conteúdo mais rico.
+    data_context: Optional[str]
     plan: Optional[str]
     code: Optional[str]
     execution_log: Optional[str]

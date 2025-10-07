@@ -1,131 +1,160 @@
-# DioLeo - o AutoEDA Agent
+# DioLeo - AutoEDA Agent 🤖
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Autor:** Leonardo Alves Pereira, MSc Eng
 
+---
+
 ## Descrição
 
-O **DioLeo - AutoEDA Agent** é uma aplicação web avançada que utiliza um sistema multi-agente autônomo de IA para revolucionar o processo de Análise Exploratória de Dados (EDA). Construída com Streamlit e orquestrada por LangGraph, esta ferramenta permite que usuários façam o upload de um dataset genérico em formato CSV e recebam uma análise inicial completa, gerada dinamicamente, ou engajem em um chat interativo para fazer perguntas específicas em linguagem natural sobre os dados.
+O **DioLeo - AutoEDA Agent** é uma aplicação web avançada para Análise Exploratória de Dados (EDA) automatizada e interativa, baseada em agentes de IA. Com uma arquitetura multi-agente orquestrada por LangGraph, permite ao usuário fazer upload de um arquivo CSV, obter uma análise exploratória completa e interagir via chat para perguntas específicas sobre os dados, tudo em uma interface Streamlit moderna.
 
-Este projeto foi desenvolvido como uma tarefa para o curso de Agentes Autônomos de IA da [i2a2 (International Association of Artificial Intelligence)](https://www.i2a2.org/), demonstrando a aplicação prática de arquiteturas de agentes complexas, como o padrão Roteador (Router), para criar soluções de IA flexíveis e inteligentes. O sistema é capaz de entender a intenção do usuário, rotear a tarefa para o fluxo de agente apropriado (EDA completa ou Q&A específico), gerar e executar código Python de forma segura, e apresentar os resultados, incluindo gráficos e relatórios em PDF.
+O sistema utiliza modelos LLM locais (Ollama) ou em nuvem (Google Gemini), gera código Python seguro, executa análises, produz gráficos e permite baixar relatórios em PDF de alta qualidade.
+
+---
 
 ## Funcionalidades Principais
 
--   **Arquitetura Multi-Agente:** Utiliza agentes especializados para roteamento de intenção, planejamento de análise, geração de código e execução segura.
--   **Planejador Dinâmico:** O Agente Planejador usa uma LLM para criar um plano de EDA customizado, baseado no perfil estatístico de cada dataset.
--   **Chat Interativo (Q&A):** Após a análise inicial, o usuário pode "conversar" com seus dados, fazendo perguntas em linguagem natural.
--   **Geração de Relatórios em PDF:** Capacidade de baixar o relatório de análise completo ou respostas individuais em formato PDF de alta qualidade, com suporte a caracteres multi-idioma.
--   **Suporte a Múltiplas LLMs:** Flexibilidade para usar modelos da Google (Gemini) via API ou modelos locais através do Ollama.
--   **Interface Reativa e Profissional:** Construída com Streamlit para uma experiência de usuário limpa e intuitiva.
+- **Arquitetura Multi-Agente:** Agentes especializados para roteamento de intenção, planejamento, geração de código e execução.
+- **Análise Automática Completa:** Geração de plano EDA customizado e execução automática.
+- **Chat Interativo (Q&A):** Pergunte em linguagem natural sobre seus dados e obtenha respostas com gráficos.
+- **Geração de Relatórios em PDF:** Baixe o histórico completo ou respostas individuais em PDF, com suporte a caracteres especiais.
+- **Suporte a Múltiplos LLMs:** Use modelos Gemini (Google) ou Ollama (local).
+- **Interface Profissional:** Streamlit com autenticação, upload seguro e gerenciamento de sessões.
+
+---
 
 ## Arquitetura do Sistema
 
-O sistema opera com base em um Agente Roteador que direciona as solicitações do usuário para o fluxo de trabalho correto:
-
 ```mermaid
 graph TD
-    A[Usuário] --> B{app.py: Interface Streamlit};
-    B -- Solicitação de Análise --> C[src.agents.router_agent];
-    C -- Classifica a Intenção --> D{Decisão};
-    D -- Intenção: 'full_eda' --> E[Grafo de Análise EDA Completa];
-    E --> F[1. Agente Planejador];
-    F --> G[2. Agente Gerador de Código];
-    G --> H[3. Agente Executor];
-    H --> I[Resultados no Chat];
-    D -- Intenção: 'specific_qna' --> J[Fluxo de Q&A Específico];
-    J --> G;
+    A[Usuário] --> B[app.py: Interface Streamlit]
+    B --> C[src/agents/router_agent.py: Router Agent]
+    C -- Intenção: full_eda --> D[Grafo EDA Completa (src/graph.py)]
+    D --> E[Planner Agent]
+    E --> F[Code Generation Agent]
+    F --> G[Executor Agent]
+    G --> H[Resultados e PDF]
+    C -- Intenção: specific_qna --> I[Q&A Planner Agent]
+    I --> F
+```
 
-## Stack Tecnológico
+---
 
-Frontend: Streamlit
+## Estrutura do Projeto
 
-Orquestração de Agentes: LangChain & LangGraph
+```
+auto-eda-agent/
+│
+├── app.py
+├── check_font.py
+├── requirements.in
+├── requirements.txt
+├── LICENSE
+├── README.md
+├── .env
+├── .gitignore
+├── .editorconfig
+│
+├── fonts/
+│   └── DejaVuSans.ttf
+│
+├── outputs/
+│   └── .gitkeep
+│   └── grafico_*.png
+│
+├── uploads/
+│   └── .gitkeep
+│
+└── src/
+    ├── agents/
+    │   ├── coder_agent.py
+    │   ├── executor_agent.py
+    │   ├── planner_agent.py
+    │   ├── qna_planner_agent.py
+    │   ├── router_agent.py
+    ├── backend_utils.py
+    ├── graph.py
+    ├── pdf_utils.py
+    ├── state.py
+```
 
-LLM Providers: Google Gemini, Ollama
+---
 
-Análise de Dados: Pandas, Matplotlib, Seaborn, Tabulate
+## Instalação e Execução
 
-Geração de PDF: FPDF2
+### Pré-requisitos
 
-Gerenciamento de Dependências: pip-tools
+- Python 3.10+
+- Git
 
-Configuração e Execução
+### Passos
 
-Rodando Localmente
-Pré-requisitos:
+1. **Clone o repositório:**
+    ```sh
+    git clone <URL_DO_SEU_REPOSITORIO>
+    cd auto-eda-agent
+    ```
 
-Python 3.10+
-Git
+2. **Crie e ative o ambiente virtual:**
+    ```sh
+    python -m venv .venv
+    # Windows:
+    .\.venv\Scripts\activate
+    # Linux/Mac:
+    source .venv/bin/activate
+    ```
 
-Passos:
+3. **Instale as ferramentas de dependência:**
+    ```sh
+    pip install pip-tools
+    ```
 
-1. Clone o repositório:
-git clone <URL_DO_SEU_REPOSITORIO>
-cd auto-eda-agent
+4. **Compile e instale as dependências:**
+    ```sh
+    pip-compile requirements.in
+    pip install -r requirements.txt
+    ```
 
-2. Crie e Ative o Ambiente Virtual
-# No Windows (PowerShell)
-python -m venv .venv
-.\.venv\Scripts\activate
+5. **Configure a fonte para PDF:**
+    - Baixe o arquivo `DejaVuSans.ttf` (https://dejavu-fonts.github.io/).
+    - Crie a pasta `fonts/` na raiz do projeto.
+    - Coloque o arquivo `DejaVuSans.ttf` dentro da pasta `fonts/`.
 
-3. Instale as ferramentas de dependência:
-pip install pip-tools
+6. **Execute a aplicação:**
+    ```sh
+    streamlit run app.py
+    ```
 
-4. Compile e instale as dependências:
+---
 
-# Compila o requirements.txt a partir do .in
-python -m piptools compile requirements.in
-# Instala as versões exatas
-pip install -r requirements.txt
+## Uso
 
-5. Configure a Fonte para os PDFs:
-    - Baixe as fontes DejaVu: DejaVu Fonts Download (ZIP).
-    - Crie uma pasta fonts na raiz do projeto.
-    - Extraia o .zip e copie o arquivo DejaVuSans.ttf para dentro da pasta fonts.
+1. **Acesse a interface web** (geralmente em http://localhost:8501).
+2. **Faça login ou registre-se** (usuários são salvos apenas em memória).
+3. **Configure o provedor LLM** (Ollama ou Gemini) na barra lateral.
+4. **Faça upload do seu arquivo CSV.**
+5. **Escolha entre análise automática completa ou chat interativo.**
+6. **Baixe relatórios em PDF conforme desejar.**
 
-6. Execute a aplicação:
-    - streamlit run app.py
+---
 
-Implantação no Streamlit Community Cloud
- - Faça o fork/upload deste projeto para um repositório público no seu GitHub.
+## Observações Técnicas
 
- - Garanta que o arquivo fonts/DejaVuSans.ttf esteja no repositório.
+- **Modelos Gemini:** É necessário fornecer uma chave de API válida do Google.
+- **Modelos Ollama:** O servidor Ollama deve estar rodando localmente e acessível.
+- **PDFs:** O arquivo de fonte `DejaVuSans.ttf` é obrigatório para PDFs com caracteres especiais.
+- **Persistência:** Usuários e sessões não são persistidos entre execuções.
 
- - Crie uma conta no Streamlit Community Cloud.
+---
 
- - Crie um novo app e aponte para o seu repositório do GitHub.
+## Licença
 
- - Configure os Segredos (Secrets): No menu avançado de configurações do seu app no Streamlit Cloud, adicione sua chave de API do Google no seguinte formato:
-    Ini, TOML
-    # .streamlit/secrets.toml
-    GOOGLE_API_KEY = "SUA_CHAVE_DE_API_AQUI"
- - Clique em "Deploy!". O Streamlit Cloud irá instalar as dependências do requirements.txt automaticamente.
+Este projeto está licenciado sob a Licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
 
-Estrutura do Projeto
+---
 
-/auto-eda-agent/
-|-- fonts/
-|   |-- DejaVuSans.ttf
-|-- src/
-|   |-- agents/
-|   |   |-- __init__.py
-|   |   |-- coder_agent.py
-|   |   |-- executor_agent.py
-|   |   |-- planner_agent.py
-|   |   |-- router_agent.py
-|   |-- __init__.py
-|   |-- backend_utils.py
-|   |-- graph.py
-|   |-- pdf_utils.py
-|   |-- state.py
-|-- uploads/
-|-- outputs/
-|-- .gitignore
-|-- app.py
-|-- LICENSE
-|-- requirements.in
-|-- requirements.txt
+## Contato
 
-Licença
-Este projeto está licenciado sob a Licença MIT. Veja o arquivo LICENSE para mais detalhes.
+Dúvidas ou sugestões? Entre em contato com o autor pelo [LinkedIn](https://www.linkedin.com/in/leonardopereiraeng/).
