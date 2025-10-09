@@ -1,4 +1,4 @@
-# Arquivo: app.py (NA PASTA RAIZ) - Versão Corrigida
+# Arquivo: app.py (NA PASTA RAIZ)
 
 import streamlit as st
 import os
@@ -24,17 +24,16 @@ from src.backend_utils import (
 
 def clean_invalid_images_from_history():
     """Remove referências a imagens inexistentes do histórico do chat."""
-    for message in st.session_state.chat_history:
-        if message.get("role") == "assistant" and message.get("images"):
-            valid_images = [img for img in message["images"] if os.path.exists(img)]
-            message["images"] = valid_images
+    if "chat_history" in st.session_state:
+        for message in st.session_state.chat_history:
+            if message.get("role") == "assistant" and message.get("images"):
+                valid_images = [img for img in message["images"] if os.path.exists(img)]
+                message["images"] = valid_images
 
 # --- Configuração Inicial ---
 st.set_page_config(page_title="DioLeo - AutoEDA Agent 🤖", layout="wide")
 load_dotenv()
-
-if "chat_history" in st.session_state:
-    clean_invalid_images_from_history()
+clean_invalid_images_from_history()
 
 # =================================================================================================
 # --- LÓGICA DE EXECUÇÃO DOS AGENTES (Controladores de Fluxo) ---
@@ -45,15 +44,13 @@ def handle_full_eda(status_container):
     provider = st.session_state.llm_provider
     with status_container:
         try:
-            # Prepara o caminho do arquivo
             uploads_dir = Path("uploads"); uploads_dir.mkdir(exist_ok=True)
             file_path = uploads_dir / st.session_state.uploaded_file.name
             with open(file_path, "wb") as f: f.write(st.session_state.uploaded_file.getbuffer())
 
-            # --- CORREÇÃO 1: Converter para caminho absoluto e verificar ---
             absolute_file_path = str(file_path.resolve())
             if not os.path.exists(absolute_file_path):
-                raise FileNotFoundError(f"Erro ao salvar o arquivo. O caminho '{absolute_file_path}' não foi encontrado após o upload.")
+                raise FileNotFoundError(f"Erro ao salvar o arquivo. O caminho '{absolute_file_path}' não foi encontrado.")
 
             clear_output_files(st.session_state.analysis_id)
             graph = get_graph()
@@ -61,7 +58,7 @@ def handle_full_eda(status_container):
 
             initial_state = {
                 "session_id": st.session_state.analysis_id,
-                "file_path": absolute_file_path, # <-- ALTERAÇÃO: Usar sempre o caminho absoluto
+                "file_path": absolute_file_path,
                 "llm_choice": provider.lower(),
                 "gemini_model": st.session_state.get("gemini_model_selected"),
                 "ollama_model": st.session_state.get("ollama_model_selected"),
@@ -95,89 +92,60 @@ def handle_qna(question):
     with st.chat_message("assistant"):
         with st.spinner("O agente está pensando..."):
             try:
-                # --- CORREÇÃO 2: Converter para caminho absoluto e verificar ---
                 file_path = Path("uploads") / st.session_state.uploaded_file.name
                 absolute_file_path = str(file_path.resolve())
                 if not os.path.exists(absolute_file_path):
                     raise FileNotFoundError(f"O arquivo de dados '{absolute_file_path}' não foi encontrado. Por favor, faça o upload novamente.")
 
-                # Gera o data_context para perguntas específicas
                 try:
                     import pandas as pd
                     from io import StringIO
                     import numpy as np
-
-                    df = pd.read_csv(absolute_file_path) # <-- ALTERAÇÃO: Usa o caminho absoluto para ler o CSV
+                    df = pd.read_csv(absolute_file_path)
                     buffer = StringIO()
                     df.info(buf=buffer)
                     info_str = buffer.getvalue()
-
                     numeric_cols = df.select_dtypes(include=np.number).columns.tolist()
                     categorical_cols = df.select_dtypes(include=['object', 'category']).columns.tolist()
-
-                    data_context = f"""
-                    **Perfil Detalhado do Dataset:**
-                    - Nome do Arquivo: {os.path.basename(absolute_file_path)}
-                    - Formato (Linhas, Colunas): {df.shape}
-                    - Colunas Numéricas: {numeric_cols}
-                    - Colunas Categóricas: {categorical_cols}
-                    - Amostra dos Dados (Primeiras 3 Linhas):\n{df.head(3).to_string()}
-                    - Informações das Colunas:\n{info_str}
-                    """
+                    data_context = f"""**Perfil Detalhado do Dataset:**
+- Nome do Arquivo: {os.path.basename(absolute_file_path)}
+- Formato (Linhas, Colunas): {df.shape}
+- Colunas Numéricas: {numeric_cols}
+- Colunas Categóricas: {categorical_cols}
+- Amostra dos Dados (Primeiras 3 Linhas):\n{df.head(3).to_string()}
+- Informações das Colunas:\n{info_str}"""
                 except Exception as e:
                     data_context = f"Erro ao carregar dados do arquivo: {e}"
 
-                # --- CORREÇÃO 3: Usar caminho absoluto consistentemente ---
-
-                # Primeiro, gera um plano específico para a pergunta
                 qna_planner_state = {
-                    "session_id": st.session_state.analysis_id,
-                    "file_path": absolute_file_path, # <-- ALTERAÇÃO
-                    "user_question": question,
-                    "llm_choice": st.session_state.llm_provider.lower(),
-                    "gemini_model": st.session_state.get("gemini_model_selected"),
-                    "ollama_model": st.session_state.get("ollama_model_selected"),
-                    "ollama_host": st.session_state.get("ollama_host"),
+                    "session_id": st.session_state.analysis_id, "file_path": absolute_file_path, "user_question": question,
+                    "llm_choice": st.session_state.llm_provider.lower(), "gemini_model": st.session_state.get("gemini_model_selected"),
+                    "ollama_model": st.session_state.get("ollama_model_selected"), "ollama_host": st.session_state.get("ollama_host"),
                     "gemini_api_key": st.session_state.get("gemini_api_key")
                 }
-
                 planner_result = qna_planner_agent(qna_planner_state)
 
                 if planner_result.get("error"):
-                    st.session_state.chat_history.append({
-                        "role": "assistant",
-                        "text": f"Erro ao gerar plano específico: {planner_result.get('execution_log', 'Erro desconhecido')}",
-                        "images": []
-                    })
+                    st.session_state.chat_history.append({"role": "assistant", "text": f"Erro ao gerar plano: {planner_result.get('execution_log', 'Erro desconhecido')}", "images": []})
                     return
 
-                # Agora usa o plano específico para gerar o código
                 qna_state = {
-                    "session_id": st.session_state.analysis_id,
-                    "file_path": absolute_file_path, # <-- ALTERAÇÃO
-                    "plan": planner_result.get("plan", ""),
-                    "data_context": data_context,
-                    "llm_choice": st.session_state.llm_provider.lower(),
-                    "gemini_model": st.session_state.get("gemini_model_selected"),
-                    "ollama_model": st.session_state.get("ollama_model_selected"),
-                    "ollama_host": st.session_state.get("ollama_host"),
-                    "gemini_api_key": st.session_state.get("gemini_api_key")
+                    "session_id": st.session_state.analysis_id, "file_path": absolute_file_path, "plan": planner_result.get("plan", ""),
+                    "data_context": data_context, "llm_choice": st.session_state.llm_provider.lower(),
+                    "gemini_model": st.session_state.get("gemini_model_selected"), "ollama_model": st.session_state.get("ollama_model_selected"),
+                    "ollama_host": st.session_state.get("ollama_host"), "gemini_api_key": st.session_state.get("gemini_api_key")
                 }
-
                 code_state = code_generation_agent(qna_state)
+
                 if not code_state.get("error"):
                     result_state = execute_code_agent(code_state)
-                    summary = result_state.get("final_output", "Nenhuma saída de texto foi gerada pelo código.")
+                    summary = result_state.get("final_output", "Nenhuma saída de texto foi gerada.")
                     new_images = sorted([str(p) for p in Path("outputs").glob(f"grafico_{st.session_state.analysis_id}_*.png") if p.exists()])
                     existing_images = {img for msg in st.session_state.chat_history if msg['role'] == 'assistant' for img in msg.get('images', [])}
                     final_new_images = [img for img in new_images if img not in existing_images]
-                    st.session_state.chat_history.append({
-                        "role": "assistant", "text": summary, "images": final_new_images,
-                        "code": None,
-                        "log": result_state.get("execution_log")
-                    })
+                    st.session_state.chat_history.append({"role": "assistant", "text": summary, "images": final_new_images, "code": None, "log": result_state.get("execution_log")})
                 else:
-                    st.session_state.chat_history.append({"role": "assistant", "text": "Desculpe, não consegui gerar o código para sua pergunta.", "images": [], "code": None, "log": code_state.get("execution_log")})
+                    st.session_state.chat_history.append({"role": "assistant", "text": "Desculpe, não consegui gerar o código.", "images": [], "code": None, "log": code_state.get("execution_log")})
             except Exception as e:
                 error_message = f"Ocorreu um erro inesperado:\n\n**Tipo:** `{type(e).__name__}`\n\n**Detalhes:**\n```\n{e}\n```"
                 st.session_state.chat_history.append({"role": "assistant", "text": error_message, "images": []})
@@ -188,14 +156,24 @@ init_session_state()
 
 # =================================================================================================
 # --- INTERFACE GRÁFICA (UI) ---
-# (Nenhuma alteração necessária na UI, o código abaixo permanece o mesmo)
 # =================================================================================================
 
+# --- Início do Bloco da Barra Lateral ---
 with st.sidebar:
-    # ... (código da barra lateral sem alterações) ...
-    if os.path.exists("logo.png"): st.image("logo.png", width=100)
+    # --- BLOCO PARA EXIBIR LOGOS ---
+    logo_app_path = "static/logo_app.png"
+    logo_empresa_path = "static/logo_empresa.png"
+    col1, col2 = st.columns(2)
+    if os.path.exists(logo_app_path):
+        # CORREÇÃO APLICADA AQUI
+        col1.image(logo_app_path, use_container_width=True)
+    if os.path.exists(logo_empresa_path):
+        # CORREÇÃO APLICADA AQUI
+        col2.image(logo_empresa_path, use_container_width=True)
+    st.markdown("---")
     st.title("DioLeo - AutoEDA Agent")
 
+    # --- Lógica de Autenticação e Conteúdo da Barra Lateral ---
     if st.session_state.authenticated:
         st.success(f"Logado como:\n**{st.session_state.user_email}**")
         if st.button("Sair"):
@@ -246,6 +224,8 @@ with st.sidebar:
                 if status in ["login_success", "register_success"]:
                     st.session_state.authenticated = True; st.session_state.user_email = email; st.success(message); time.sleep(1); st.rerun()
                 else: st.error(message)
+# --- Fim do Bloco da Barra Lateral ---
+
 
 # --- PAINEL PRINCIPAL ---
 if not st.session_state.authenticated:
